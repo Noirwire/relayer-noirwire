@@ -25,11 +25,12 @@ const MAX_PRICE_AGE_SECONDS = 120;
 /** The order book refuses any publish time in the future; this much allowance is for this machine's clock only. */
 const MAX_CLOCK_SKEW_SECONDS = 5;
 
-// PriceUpdateV3, 134 bytes: 8 discriminator, 32 write authority, 1 verification level
+// PriceUpdateV3, 134 bytes (144 since 2026-12-17, the extra bytes unread): 8 discriminator, 32 write authority, 1 verification level
 // (1 = full), feed id 32 (the account's own address), price i64, confidence u64 (always
 // zero, not read), exponent i32 (decimals, positive: 8 means 10^-8), publish time i64.
 const DISCRIMINATOR = Buffer.from([234, 161, 14, 36, 172, 239, 15, 232]);
-const ACCOUNT_LENGTH = 134;
+const ORIGINAL_ACCOUNT_LENGTH = 134;
+const RESIZED_ACCOUNT_LENGTH = 144;
 const VERIFICATION = 40;
 const FEED_ID = 41;
 const PRICE = 73;
@@ -42,7 +43,8 @@ const refuse = (why) => new Refusal("no_price", `no usable reference SOL price: 
 /** Raw USDC units per whole SOL, or a Refusal when the price cannot be trusted. */
 export async function readReferencePrice(conn, nowSeconds) {
   const account = await conn.getAccountInfo(MAGICBLOCK_SOL_USD, "confirmed");
-  if (!account || account.owner.toBase58() !== ORACLE_PROGRAM || account.data.length !== ACCOUNT_LENGTH) {
+  const lengthKnown = account && [ORIGINAL_ACCOUNT_LENGTH, RESIZED_ACCOUNT_LENGTH].includes(account.data.length);
+  if (!account || account.owner.toBase58() !== ORACLE_PROGRAM || !lengthKnown) {
     throw refuse("the MagicBlock account is missing or not the oracle's");
   }
   const data = Buffer.from(account.data);

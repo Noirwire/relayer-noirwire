@@ -188,6 +188,21 @@ test("the MagicBlock price is decoded to raw USDC units per SOL", async () => {
   assert.equal(await priceFrom(magicblockAccount({ price: 117_976_067n })), 117_976_067n);
 });
 
+const CAPTURED_SOL_144 =
+  "eaa10e24acef0fe8000000000000000000000000000000000000000000000000000000000000000001c6ad3e841d9c0f248adff90cf776f839fd59f1cbd8ffbc8f9402883ea16e8420052d455501000000000000000000000008000000de5f296b00000000de5f296b000000000000000000000000000000000000000074227025000000008e7c9e99a2010000000000";
+const CAPTURED_PUBLISH_TIME = 1_797_873_630;
+const ownedByOracle = (data) => ({ ...magicblockAccount(), data });
+
+test("a 144-byte account captured from mainnet is decoded, whatever its trailing bytes hold", async () => {
+  const captured = Buffer.from(CAPTURED_SOL_144, "hex");
+  assert.equal(captured.length, 144);
+  const read = (data) => readReferencePrice(fakeConn(cfg, start(), { magicblock: ownedByOracle(data) }), CAPTURED_PUBLISH_TIME + 5);
+  assert.equal(await read(captured), 57_255_641n);
+  const noisy = Buffer.from(captured);
+  noisy.fill(0xab, 134);
+  assert.equal(await read(noisy), 57_255_641n);
+});
+
 test("a stale, unverified, foreign, wrong-feed or malformed price is refused", async () => {
   const noPrice = refusedWith("no_price");
   assert.equal(await priceFrom(magicblockAccount({ age: 120 })), PRICE);
@@ -199,7 +214,10 @@ test("a stale, unverified, foreign, wrong-feed or malformed price is refused", a
   await assert.rejects(priceFrom(magicblockAccount({ owner: stranger.toBase58() })), noPrice);
   await assert.rejects(priceFrom(magicblockAccount({ feed: Buffer.alloc(32, 0xaa) })), noPrice);
   await assert.rejects(priceFrom(magicblockAccount({ exponent: -8 })), noPrice);
-  await assert.rejects(priceFrom(magicblockAccount({ length: 101 })), noPrice);
+  for (const length of [101, 133, 135, 143, 145]) {
+    await assert.rejects(priceFrom(magicblockAccount({ length })), noPrice);
+  }
+  await assert.rejects(priceFrom(ownedByOracle(Buffer.alloc(0))), noPrice);
   await assert.rejects(priceFrom(magicblockAccount({ price: 0n })), noPrice);
   await assert.rejects(priceFrom(null), noPrice);
   assert.ok(MAKER);

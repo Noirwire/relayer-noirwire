@@ -257,7 +257,7 @@ USDC to SOL from 0.5 USDC up.
   job refuses (`price_above_bound`) until you raise it. Set it to about twice the current
   price and revisit it.
 - **The reference price** is MagicBlock's SOL/USD price account (oracle feed 6), decoded by
-  the job: owned by MagicBlock's oracle program, 134 bytes, carrying the SOL/USD feed id,
+  the job: owned by MagicBlock's oracle program, exactly 134 or exactly 144 bytes, carrying the SOL/USD feed id,
   fully verified, at most 120 seconds old. The account has no confidence interval, so none
   is checked. It does not depend on Jupiter. The order's guaranteed minimum
   must be within `MAX_SLIPPAGE_BPS` of it. With no usable price there is no swap. Two honest
